@@ -1,39 +1,135 @@
 import * as THREE from 'three';
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera( 75, window.innerWidth / window.innerHeight, 0.1, 1000 );
+scene.background = new THREE.Color(0x87ceeb); // Cielo azul
 
-const renderer = new THREE.WebGLRenderer();
-renderer.setSize( window.innerWidth, window.innerHeight );
-renderer.setAnimationLoop( animate );
-document.body.appendChild( renderer.domElement );
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.z = 8;
 
-const geometry = new THREE.BoxGeometry( 1, 1, 1 );
-const loader= new THREE.TextureLoader();
-const texture=loader.load("OIP.jfif");
-const material = new THREE.MeshBasicMaterial( { map:texture, color: 0xffffff } );
-const cube = new THREE.Mesh( geometry, material );
-scene.add( cube );
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
 
-//crear cubito
+// Iluminación
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambientLight);
 
-const geometrycube1 = new THREE.BoxGeometry( 1, 1, 1 );
-const materialcube1 = new THREE.MeshBasicMaterial( {  map:texture, color: 0xffffff } );
-const cube1 = new THREE.Mesh( geometrycube1, materialcube1 );
-scene.add( cube1 );
-cube1.position.x = 1;
+const pointLight = new THREE.PointLight(0xffffff, 0.8);
+pointLight.position.set(5, 5, 5);
+pointLight.castShadow = true;
+scene.add(pointLight);
 
-camera.position.z = 5;
+// Grupo para la caja de leche
+const roseGroup = new THREE.Group();
+scene.add(roseGroup);
 
-function animate( time ) {
+// Grupo para la rosa
+const roseGroup = new THREE.Group();
+scene.add(roseGroup);
 
-  cube.rotation.x = time / 300;
-  cube.rotation.y = time / 300;
+// Define la estructura de voxels de una rosa de Minecraft
+// Usamos coordenadas (x, y, z) como claves y color como valor
+const voxelSize = 0.3;
+const voxelData = {};
 
-  cube1.rotation.x = time / 600;
-  cube1.rotation.y = time / 600;
+// Colores de Minecraft
+const rojoFlor = 0xff0000;    // Rojo puro para la flor
+const verdeOscuro = 0x228B22; // Verde oscuro para el tallo
+const verdeSemilla = 0x32CD32; // Verde lima para detalles
 
-
-  renderer.render( scene, camera );
-
+// Tallo (eje vertical verde)
+for (let y = 0; y < 8; y++) {
+  voxelData[`2,${y},2`] = verdeOscuro;
+  voxelData[`2,${y},3`] = verdeOscuro;
 }
+
+// Base del tallo (hojas inferiores)
+voxelData[`1,2,2`] = verdeSemilla;
+voxelData[`1,2,3`] = verdeSemilla;
+voxelData[`1,3,2`] = verdeSemilla;
+voxelData[`1,3,3`] = verdeOscuro;
+voxelData[`3,2,2`] = verdeSemilla;
+voxelData[`3,2,3`] = verdeOscuro;
+voxelData[`3,3,2`] = verdeSemilla;
+voxelData[`3,3,3`] = verdeSemilla;
+
+// Centro de la flor (parte roja superior)
+const centerX = 2;
+const centerY = 8;
+const centerZ = 2.5;
+
+// Estructura de la flor - pétalos en forma de cruz 3D
+// Centro
+voxelData[`${centerX},${centerY},${Math.floor(centerZ)}`] = rojoFlor;
+voxelData[`${centerX},${centerY},${Math.ceil(centerZ)}`] = rojoFlor;
+
+// Pétalos hacia los lados (X)
+voxelData[`1,8,2`] = rojoFlor;
+voxelData[`1,8,3`] = rojoFlor;
+voxelData[`3,8,2`] = rojoFlor;
+voxelData[`3,8,3`] = rojoFlor;
+
+// Pétalos hacia adelante y atrás (Z)
+voxelData[`2,8,1`] = rojoFlor;
+voxelData[`2,8,4`] = rojoFlor;
+
+// Segunda capa de pétalos (arriba)
+voxelData[`2,9,2`] = rojoFlor;
+voxelData[`2,9,3`] = rojoFlor;
+voxelData[`1,9,2`] = rojoFlor;
+voxelData[`1,9,3`] = rojoFlor;
+voxelData[`3,9,2`] = rojoFlor;
+voxelData[`3,9,3`] = rojoFlor;
+
+// Tercera capa (tope de la flor)
+voxelData[`2,10,2`] = rojoFlor;
+voxelData[`2,10,3`] = rojoFlor;
+
+// Puntas de los pétalos laterales
+voxelData[`0,8,2`] = rojoFlor;
+voxelData[`4,8,2`] = rojoFlor;
+voxelData[`0,8,3`] = rojoFlor;
+voxelData[`4,8,3`] = rojoFlor;
+
+// Crear voxels en la escena
+const geometry = new THREE.BoxGeometry(voxelSize, voxelSize, voxelSize);
+
+Object.keys(voxelData).forEach(key => {
+  const [x, y, z] = key.split(',').map(Number);
+  const color = voxelData[key];
+  
+  const material = new THREE.MeshPhongMaterial({ 
+    color: color,
+    shininess: 30
+  });
+  
+  const voxel = new THREE.Mesh(geometry, material);
+  voxel.position.set(
+    (x - 2.5) * voxelSize,
+    (y - 6) * voxelSize,
+    (z - 1) * voxelSize
+  );
+  
+  voxel.castShadow = true;
+  voxel.receiveShadow = true;
+  
+  roseGroup.add(voxel);
+});
+
+// Animar rotación
+function animate(time) {
+  roseGroup.rotation.x = Math.sin(time / 600) * 0.3;
+  roseGroup.rotation.y = time / 600;
+  
+  renderer.render(scene, camera);
+}
+
+renderer.setAnimationLoop(animate);
+
+// Ajustar al redimensionar ventana
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
